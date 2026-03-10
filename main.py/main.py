@@ -1,53 +1,39 @@
 import os
-from aiogram import Bot, Dispatcher, types, F
-from aiogram.filters import Command
-from aiogram.types import Message
-from aiogram.utils.markdown import hbold
 import asyncio
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import CommandStart
+from aiogram.enums import ParseMode
 from dotenv import load_dotenv
 from huggingface_hub import InferenceClient
 
-# Tokenlarni .env faylidan yuklab olamiz
+# .env faylidan ma'lumotlarni yuklash
 load_dotenv()
-BOT_TOKEN = os.getenv('BOT_TOKEN')
-HF_TOKEN = os.getenv('HF_TOKEN')
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+HF_TOKEN = os.getenv("HF_TOKEN")
 
-# HuggingFace modeli
-MODEL_ID = "HuggingFaceH4/zephyr-7b-beta"
-hf_client = InferenceClient(MODEL_ID, token=HF_TOKEN)
+# Hugging Face AI sozlamalari (Llama-3 modeli)
+client = InferenceClient(model="meta-llama/Meta-Llama-3-8B-Instruct", token=HF_TOKEN)
 
-bot = Bot(token=BOT_TOKEN, parse_mode="HTML")
+bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-system_prompt = (
-    "Siz foydalanuvchi yozgan xarajatlarni tahlil qiluvchi va unga o'zbek tilida foydali maslahat bera oladigan AI yordamchisiz. "
-    "Foydalanuvchi xarajat yozuvini yuboradi, siz uni qisqacha tahlil qiling va foydali maslahat bering. "
-    "Masalan: 'Bugun 50000 so'mga go'sht oldim' deb yozilsa, uni analiz qiling va maslahatingizni o'zbek tilida yozing."
-)
+@dp.message(CommandStart())
+async def on_start(message: types.Message):
+    await message.answer("<b>Assalomu alaykum!</b> Men Hugging Face AI yordamida ishlovchi aqlli botman. Savolingizni yozing!", parse_mode=ParseMode.HTML)
 
-async def analyze_expense(expense_text: str) -> str:
-    prompt = (
-        f"<s>[INST] {system_prompt}\n"
-        f"{expense_text}\n[/INST]\n"
-    )
-    # Ma'lumotni modelga yuboramiz
-    response = hf_client.text_generation(prompt, max_new_tokens=200, temperature=0.7, do_sample=True)
-    return response.strip()
+@dp.message()
+async def handle_message(message: types.Message):
+    try:
+        # AI ga so'rov yuborish
+        prompt = f"Foydalanuvchi: {message.text}\nJavobni o'zbek tilida, qisqa va tushunarli qilib yoz."
 
-@dp.message(Command("start"))
-async def cmd_start(message: Message):
-    await message.answer(
-        "Assalomu alaykum! Menga xarajatlaringizni yozing, men ularni tahlil qilib, o'zbek tilida maslahat beraman.\n"
-        "Masalan: 'Bugun 50000 so'mga go'sht oldim'"
-    )
+        # AI dan javob olish
+        response = client.text_generation(prompt, max_new_tokens=500)
+        await message.answer(response)
 
-@dp.message(F.text)
-async def handle_expense(message: Message):
-    user_input = message.text
-    await message.answer("<i>Xabaringiz tahlil qilinmoqda, iltimos kuting...</i>")
-    analysis = await asyncio.to_thread(analyze_expense, user_input)
-    # AI javobini foydalanuvchiga yuboramiz
-    await message.answer(hbold("AI tavsiyasi:") + f"\n{analysis}")
+    except Exception as e:
+        print(f"Xato yuz berdi: {e}")
+        await message.answer("AI hozircha javob bera olmayapti. Token yoki internetni tekshiring.")
 
 async def main():
     await dp.start_polling(bot)
