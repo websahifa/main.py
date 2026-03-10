@@ -1,45 +1,53 @@
 import os
-from aiogram import Bot, Dispatcher, types
-from aiogram.filters import CommandStart
+from aiogram import Bot, Dispatcher, types, F
+from aiogram.filters import Command
 from aiogram.types import Message
-from aiogram.enums import ParseMode
-from aiogram.utils import executor
-from dotenv import load_dotenv
+from aiogram.utils.markdown import hbold
 import asyncio
-import google.generativeai as genai
-from aiogram.client.default import DefaultBotProperties
-# Load environment variables
+from dotenv import load_dotenv
+from huggingface_hub import InferenceClient
+
+# Tokenlarni .env faylidan yuklab olamiz
 load_dotenv()
+BOT_TOKEN = os.getenv('BOT_TOKEN')
+HF_TOKEN = os.getenv('HF_TOKEN')
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# HuggingFace modeli
+MODEL_ID = "HuggingFaceH4/zephyr-7b-beta"
+hf_client = InferenceClient(MODEL_ID, token=HF_TOKEN)
 
-# Initialize Gemini AI
-genai.configure(api_key=GEMINI_API_KEY)
-gemini = genai.GenerativeModel("gemini-pro")
-
-# Initialize bot and dispatcher
-bot = Bot(
-    token=BOT_TOKEN,
-    default=DefaultBotProperties(parse_mode=ParseMode.HTML)
-)
+bot = Bot(token=BOT_TOKEN, parse_mode="HTML")
 dp = Dispatcher()
 
-@dp.message(CommandStart())
-async def start_handler(message: Message):
-    await message.answer("Assalomu alaykum! Xarajat yoki hisob-kitobga oid savolingizni yoki matningizni yuboring, Gemini AI javob beradi.")
+system_prompt = (
+    "Siz foydalanuvchi yozgan xarajatlarni tahlil qiluvchi va unga o'zbek tilida foydali maslahat bera oladigan AI yordamchisiz. "
+    "Foydalanuvchi xarajat yozuvini yuboradi, siz uni qisqacha tahlil qiling va foydali maslahat bering. "
+    "Masalan: 'Bugun 50000 so'mga go'sht oldim' deb yozilsa, uni analiz qiling va maslahatingizni o'zbek tilida yozing."
+)
 
-@dp.message()
-async def handle_text(message: Message):
-    user_text = message.text
-    try:
-        response = gemini.generate_content(user_text)
-        reply = response.text if hasattr(response, "text") else str(response)
-        # Gemini javobi uzun bo'lishi mumkin, Telegram 4096 belgidan oshirmaydi
-        for i in range(0, len(reply), 4096):
-            await message.answer(reply[i:i+4096])
-    except Exception as e:
-        await message.answer(f"AI xizmatidan javob olishda xatolik yuz berdi:\n{e}")
+async def analyze_expense(expense_text: str) -> str:
+    prompt = (
+        f"<s>[INST] {system_prompt}\n"
+        f"{expense_text}\n[/INST]\n"
+    )
+    # Ma'lumotni modelga yuboramiz
+    response = hf_client.text_generation(prompt, max_new_tokens=200, temperature=0.7, do_sample=True)
+    return response.strip()
+
+@dp.message(Command("start"))
+async def cmd_start(message: Message):
+    await message.answer(
+        "Assalomu alaykum! Menga xarajatlaringizni yozing, men ularni tahlil qilib, o'zbek tilida maslahat beraman.\n"
+        "Masalan: 'Bugun 50000 so'mga go'sht oldim'"
+    )
+
+@dp.message(F.text)
+async def handle_expense(message: Message):
+    user_input = message.text
+    await message.answer("<i>Xabaringiz tahlil qilinmoqda, iltimos kuting...</i>")
+    analysis = await asyncio.to_thread(analyze_expense, user_input)
+    # AI javobini foydalanuvchiga yuboramiz
+    await message.answer(hbold("AI tavsiyasi:") + f"\n{analysis}")
 
 async def main():
     await dp.start_polling(bot)
