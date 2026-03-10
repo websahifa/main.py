@@ -7,7 +7,7 @@ from aiogram.utils import executor
 from dotenv import load_dotenv
 import asyncio
 import google.generativeai as genai
-
+from aiogram.client.default import DefaultBotProperties
 # Load environment variables
 load_dotenv()
 
@@ -19,7 +19,10 @@ genai.configure(api_key=GEMINI_API_KEY)
 gemini = genai.GenerativeModel("gemini-pro")
 
 # Initialize bot and dispatcher
-bot = Bot(token=BOT_TOKEN, parse_mode=ParseMode.HTML)
+bot = Bot(
+    token=BOT_TOKEN,
+    default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+)
 dp = Dispatcher()
 
 @dp.message(CommandStart())
