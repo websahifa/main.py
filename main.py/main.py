@@ -65,18 +65,23 @@ async def handle_message(message: types.Message):
         await message.bot.send_chat_action(chat_id=message.chat.id, action="typing")
         user_history[user_id].append({"role": "user", "content": message.text})
 
-        # Xotirani cheklash (oxirgi 10 ta xabar)
+        # Xotirani cheklash
         if len(user_history[user_id]) > 10:
             user_history[user_id] = [user_history[user_id][0]] + user_history[user_id][-9:]
 
+        # AI dan javob olish
         response = client.chat_completion(messages=user_history[user_id], max_tokens=500)
-        reply = response.choices.message.content
+        
+        # TO'G'RILANGAN QATOR:
+        reply = response.choices[0].message.content
+        
         user_history[user_id].append({"role": "assistant", "content": reply})
-
         await message.answer(str(reply))
+        
     except Exception as e:
         logging.error(f"Xato: {e}")
         await message.answer("Xatolik yuz berdi. Iltimos, qayta urinib ko'ring.")
+
 
 # 4. Botni ishga tushirish
 async def main():

@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Mening Hisobchim</title>
     
-    <!-- TO'G'RILANGAN MANZIL: /js/telegram-web-app.js qo'shildi -->
+    <!-- TO'G'RILANGAN MANZIL (BU ENG MUHIMI): -->
     <script src="https://telegram.org"></script>
     
-    <!-- Tailwind CSS (Ishlashi uchun CDN) -->
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 p-4">
@@ -36,7 +36,6 @@
         // Telegram WebApp obyektini yuklash
         let tg = window.Telegram.WebApp;
         
-        // Ilovani ochilishi bilan tayyorligini bildirish va kengaytirish
         tg.ready();
         tg.expand();
         
@@ -61,13 +60,9 @@
         function sendToBot() {
             let result = `KIRITILDI: Daromad: ${data.inc}, Xarajat: ${data.exp}. Jami balans: ${data.inc - data.exp}`;
             
-            // Faqat KeyboardButton orqali ochilganda ishlaydi
-            try {
-                tg.sendData(result); 
-                tg.close();
-            } catch (e) {
-                alert("Xato: " + e.message);
-            }
+            // Ma'lumotni botga yuborish
+            tg.sendData(result); 
+            tg.close(); 
         }
     </script>
 </body>
